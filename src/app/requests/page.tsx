@@ -12,6 +12,9 @@ export default function DemoRequestsPage() {
   const [officeName, setOfficeName] = useState("Área de Tópico / Enfermería");
   const [productId, setProductId] = useState(state.products[0]?.id ?? "");
   const [qty, setQty] = useState(2);
+  const canManage =
+    state.role === "ADMIN" || state.role === "WAREHOUSE_MANAGER";
+  const canDispatch = canManage || state.role === "OPERATOR";
   const [msg, setMsg] = useState("");
   const [error, setError] = useState("");
 
@@ -208,7 +211,7 @@ export default function DemoRequestsPage() {
                 </div>
               </div>
               <div className="flex flex-wrap gap-2">
-                {r.status === "PENDING" && (
+                {r.status === "PENDING" && canManage && (
                   <>
                     <button
                       onClick={() => processRequest(r, "APPROVE")}
@@ -224,7 +227,7 @@ export default function DemoRequestsPage() {
                     </button>
                   </>
                 )}
-                {r.status === "APPROVED" && (
+                {r.status === "APPROVED" && canDispatch && (
                   <button
                     onClick={() => processRequest(r, "DISPATCH")}
                     className="px-3 py-1.5 rounded-xl bg-teal-600 text-white text-xs font-bold inline-flex items-center gap-1 cursor-pointer"

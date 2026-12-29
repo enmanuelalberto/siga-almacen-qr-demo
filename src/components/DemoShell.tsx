@@ -19,14 +19,34 @@ import {
 import { useDemo } from "./DemoProvider";
 import { DemoRole, getRoleDisplayName } from "@/lib/demo-store";
 
-const NAV_ITEMS = [
+const NAV_ITEMS: {
+  href: string;
+  label: string;
+  icon: React.ComponentType<{ className?: string }>;
+  roles?: DemoRole[];
+}[] = [
   { href: "/", label: "Inicio y Alertas", icon: LayoutDashboard },
-  { href: "/scan/", label: "Escáner QR / Barras", icon: QrCode },
+  {
+    href: "/scan/",
+    label: "Escáner QR / Barras",
+    icon: QrCode,
+    roles: ["ADMIN", "WAREHOUSE_MANAGER", "OPERATOR"],
+  },
   { href: "/locations/", label: "Estantes, Bandejas y QR", icon: MapPin },
   { href: "/products/", label: "Productos y Lotes", icon: Pill },
-  { href: "/requests/", label: "Solicitudes / PECOSA", icon: FileCheck },
+  {
+    href: "/requests/",
+    label: "Solicitudes / PECOSA",
+    icon: FileCheck,
+    roles: ["ADMIN", "WAREHOUSE_MANAGER", "OPERATOR", "REQUESTER"],
+  },
   { href: "/kardex/", label: "Historial", icon: History },
-  { href: "/expired/", label: "Vencidos y Bajas", icon: AlertTriangle },
+  {
+    href: "/expired/",
+    label: "Vencidos y Bajas",
+    icon: AlertTriangle,
+    roles: ["ADMIN", "WAREHOUSE_MANAGER", "OPERATOR"],
+  },
   { href: "/reports/", label: "Reportes Excel/PDF", icon: FileSpreadsheet },
 ];
 
@@ -34,6 +54,10 @@ export default function DemoShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
   const { state, setRole, reset } = useDemo();
   const [drawerOpen, setDrawerOpen] = useState(false);
+
+  const visibleItems = NAV_ITEMS.filter(
+    (item) => !item.roles || item.roles.includes(state.role)
+  );
 
   const isActive = (href: string) =>
     href === "/" ? pathname === "/" : pathname.startsWith(href.replace(/\/$/, ""));
@@ -55,7 +79,7 @@ export default function DemoShell({ children }: { children: React.ReactNode }) {
         </div>
 
         <nav className="flex-1 overflow-y-auto px-3 py-4 space-y-1">
-          {NAV_ITEMS.map((item) => {
+          {visibleItems.map((item) => {
             const Icon = item.icon;
             const active = isActive(item.href);
             return (
@@ -88,6 +112,8 @@ export default function DemoShell({ children }: { children: React.ReactNode }) {
             <option value="WAREHOUSE_MANAGER">Jefe de Almacén</option>
             <option value="OPERATOR">Almacenero</option>
             <option value="REQUESTER">Solicitante</option>
+            <option value="AUDITOR">Inventariador</option>
+            <option value="VIEWER">Consulta</option>
           </select>
           <button
             onClick={reset}
@@ -139,7 +165,7 @@ export default function DemoShell({ children }: { children: React.ReactNode }) {
               </button>
             </div>
             <nav className="flex-1 overflow-y-auto py-3 space-y-1">
-              {NAV_ITEMS.map((item) => {
+              {visibleItems.map((item) => {
                 const Icon = item.icon;
                 const active = isActive(item.href);
                 return (
@@ -169,6 +195,8 @@ export default function DemoShell({ children }: { children: React.ReactNode }) {
                 <option value="WAREHOUSE_MANAGER">Jefe de Almacén</option>
                 <option value="OPERATOR">Almacenero</option>
                 <option value="REQUESTER">Solicitante</option>
+                <option value="AUDITOR">Inventariador</option>
+                <option value="VIEWER">Consulta</option>
               </select>
               <button
                 onClick={() => {

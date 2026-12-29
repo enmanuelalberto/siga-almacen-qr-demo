@@ -9,10 +9,12 @@ import {
   sortBatchesFefo,
 } from "@/lib/demo-store";
 import { extractQrCode, formatMultiUnit } from "@/lib/fefo";
+import { parseScannedProductCode } from "@/lib/barcode";
 import {
   ArrowDownToLine,
   ArrowUpFromLine,
   ArrowLeftRight,
+  Camera,
   MapPin,
   Package,
   AlertTriangle,
@@ -45,6 +47,7 @@ export default function DemoScanPage() {
   const [exitQty, setExitQty] = useState(1);
   const [exitUnit, setExitUnit] = useState("");
   const [relocDestSlotId, setRelocDestSlotId] = useState("");
+  const [showExitProductScanner, setShowExitProductScanner] = useState(false);
 
   // Entry state
   const [entryProdId, setEntryProdId] = useState("");
@@ -164,22 +167,76 @@ export default function DemoScanPage() {
   );
 
   function handleProductScan(raw: string) {
-    const code = raw.trim().toLowerCase();
-    const prod = state.products.find(
-      (p) =>
-        p.barcode.toLowerCase() === code ||
-        p.sku.toLowerCase() === code ||
-        p.qrCode.toLowerCase() === code ||
-        p.name.toLowerCase().includes(code)
-    );
+    const parsed = parseScannedProductCode(raw);
+    const candidatesLower = parsed.candidates.map((c) => c.toLowerCase());
+    const primaryLower = parsed.primaryCode.toLowerCase();
+
+    const prod = state.products.find((p) => {
+      const keys = [p.barcode, p.sku, p.qrCode].map((k) => k.toLowerCase());
+      return (
+        candidatesLower.some((c) => keys.includes(c)) ||
+        p.name.toLowerCase().includes(primaryLower)
+      );
+    });
     if (!prod) {
-      setFeedback({ ok: false, text: `Producto "${raw}" no encontrado.` });
+      setFeedback({ ok: false, text: `Producto "${parsed.primaryCode}" no encontrado.` });
       return;
     }
+
+    if (mode === "EXIT") {
+      const matchItem =
+        contextStocks.find(
+          (i) =>
+            i.product.id === prod.id &&
+            !i.expired &&
+            (!parsed.batchNumber ||
+              i.batch.batchNumber.toLowerCase() === parsed.batchNumber.toLowerCase())
+        ) ?? contextStocks.find((i) => i.product.id === prod.id && !i.expired);
+
+      if (!matchItem) {
+        setFeedback({
+          ok: false,
+          text: `"${prod.name}" no tiene lotes vigentes aquí.`,
+        });
+        return;
+      }
+      setSelectedStockId(matchItem.stock.id);
+      const def =
+        matchItem.product.units.find((u) => u.isDefaultExit)?.unitName ??
+        matchItem.product.baseUnitName;
+      setExitUnit(def);
+      setShowExitProductScanner(false);
+      const expTxt = matchItem.batch.expirationDate
+        ? `Vence: ${new Date(matchItem.batch.expirationDate).toLocaleDateString("es-PE")}`
+        : "Sin vencimiento";
+      setFeedback({
+        ok: true,
+        text: `FEFO seleccionado: ${prod.name} · Lote ${matchItem.batch.batchNumber} · ${expTxt}`,
+      });
+      return;
+    }
+
     setEntryProdId(prod.id);
     const defUnit = prod.units.find((u) => u.isDefaultEntry)?.unitName ?? prod.baseUnitName;
-    setBoxes((prev) => prev.map((b) => ({ ...b, unitName: defUnit })));
-    setFeedback({ ok: true, text: `Producto listo: ${prod.name}` });
+    setBoxes((prev) =>
+      prev.map((b, idx) =>
+        idx === 0
+          ? {
+              ...b,
+              unitName: defUnit,
+              batchNumber: parsed.batchNumber ?? b.batchNumber,
+              expirationDate: parsed.expirationDate ?? b.expirationDate,
+            }
+          : { ...b, unitName: defUnit }
+      )
+    );
+    const existingBatches = state.batches.filter((b) => b.productId === prod.id && b.expirationDate);
+    const expHint = parsed.expirationDate
+      ? ` · Vencimiento detectado: ${parsed.expirationDate}`
+      : existingBatches[0]?.expirationDate
+        ? ` · Venc. actual: ${new Date(existingBatches[0].expirationDate).toLocaleDateString("es-PE")}`
+        : "";
+    setFeedback({ ok: true, text: `Producto listo: ${prod.name}${expHint}` });
   }
 
   const entryProduct = state.products.find((p) => p.id === entryProdId);
@@ -379,7 +436,13 @@ export default function DemoScanPage() {
                         )}
                       </div>
                       <div className="text-xs text-slate-600">
-                        Lote: {item.batch.batchNumber} · {item.slot.displayLabel}
+                        Lote: {item.batch.batchNumber} ·{" "}
+                        <span className="font-semibold text-amber-800">
+                          {item.batch.expirationDate
+                            ? `Vence: ${new Date(item.batch.expirationDate).toLocaleDateString("es-PE")}`
+                            : "Sin vencimiento"}
+                        </span>{" "}
+                        · {item.slot.displayLabel}
                       </div>
                     </div>
                     <div className="font-bold text-sm text-right">{item.formatted}</div>
@@ -416,9 +479,36 @@ export default function DemoScanPage() {
               }}
               className="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm space-y-3"
             >
-              <h3 className="font-bold text-slate-900">
-                ¿Cuántos productos vas a sacar?
-              </h3>
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <h3 className="font-bold text-slate-900">
+                  ¿Cuántos productos vas a sacar?
+                </h3>
+                <button
+                  type="button"
+                  onClick={() => setShowExitProductScanner((v) => !v)}
+                  className="inline-flex items-center gap-1 px-2.5 py-1 rounded-xl border border-teal-300 bg-teal-50 text-teal-800 text-xs font-semibold cursor-pointer"
+                >
+                  <Camera className="w-3.5 h-3.5" />
+                  {showExitProductScanner ? "Ocultar" : "Escanear producto"}
+                </button>
+              </div>
+              {showExitProductScanner && (
+                <CameraScanner
+                  mobileAutoStart
+                  title="Escanear código de barras o QR del producto"
+                  placeholder="EAN-13, Code-128, GS1 o QR"
+                  onScan={handleProductScan}
+                />
+              )}
+              <div className="p-2.5 rounded-xl bg-teal-50 border border-teal-200 text-xs text-teal-900 flex flex-wrap items-center gap-2">
+                <span className="font-bold">{activeExitItem.product.name}</span>
+                <span>Lote: {activeExitItem.batch.batchNumber}</span>
+                <span className="px-2 py-0.5 rounded-full bg-white border border-teal-300 font-bold">
+                  {activeExitItem.batch.expirationDate
+                    ? `Vence: ${new Date(activeExitItem.batch.expirationDate).toLocaleDateString("es-PE")}`
+                    : "Sin vencimiento"}
+                </span>
+              </div>
               <div className="flex flex-wrap gap-2">
                 {[1, 2, 5, 10].map((n) => (
                   <button

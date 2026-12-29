@@ -8,6 +8,8 @@ import { formatMultiUnit, getDaysToExpiry } from "@/lib/fefo";
 
 export default function DemoExpiredPage() {
   const { state, writeOffExpired } = useDemo();
+  const canWriteOff =
+    state.role === "ADMIN" || state.role === "WAREHOUSE_MANAGER";
   const allSlots = findAllSlots(state);
   const [msg, setMsg] = useState("");
   const [error, setError] = useState("");
@@ -60,7 +62,7 @@ export default function DemoExpiredPage() {
                 {formatMultiUnit(item.st.quantityBase, item.prod.units, item.prod.baseUnitName)}
               </div>
             </div>
-            {item.expired && (
+            {item.expired && canWriteOff && (
               <button
                 onClick={() => {
                   const res = writeOffExpired({
@@ -73,7 +75,7 @@ export default function DemoExpiredPage() {
                 }}
                 className="px-3.5 py-2 rounded-xl bg-red-600 text-white text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer"
               >
-                <Trash2 className="w-3.5 h-3.5" /> Dar de Baja (Admin)
+                <Trash2 className="w-3.5 h-3.5" /> Dar de Baja (Admin/Jefe)
               </button>
             )}
           </div>

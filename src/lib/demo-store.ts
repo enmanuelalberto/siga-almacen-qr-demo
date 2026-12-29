@@ -2,7 +2,13 @@
 
 import { compareFefo, isBatchExpired, UnitOption } from "./fefo";
 
-export type DemoRole = "ADMIN" | "WAREHOUSE_MANAGER" | "OPERATOR" | "REQUESTER";
+export type DemoRole =
+  | "ADMIN"
+  | "WAREHOUSE_MANAGER"
+  | "OPERATOR"
+  | "REQUESTER"
+  | "AUDITOR"
+  | "VIEWER";
 
 export interface DemoSlot {
   id: string;
@@ -57,6 +63,9 @@ export interface DemoProduct {
   name: string;
   genericName: string;
   laboratory: string;
+  brand?: string;
+  model?: string;
+  description?: string;
   category: string;
   baseUnitName: string;
   minStockBase: number;
@@ -439,6 +448,10 @@ export function getRoleDisplayName(role: DemoRole): string {
       return "Almacenero";
     case "REQUESTER":
       return "Solicitante";
+    case "AUDITOR":
+      return "Inventariador";
+    case "VIEWER":
+      return "Consulta";
   }
 }
 

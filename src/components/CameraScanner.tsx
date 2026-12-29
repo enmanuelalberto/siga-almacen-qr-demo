@@ -73,10 +73,14 @@ export default function CameraScanner({
         const instance = new Html5Qrcode(containerId, {
           formatsToSupport: [
             Html5QrcodeSupportedFormats.QR_CODE,
+            Html5QrcodeSupportedFormats.DATA_MATRIX,
             Html5QrcodeSupportedFormats.EAN_13,
             Html5QrcodeSupportedFormats.EAN_8,
             Html5QrcodeSupportedFormats.CODE_128,
             Html5QrcodeSupportedFormats.CODE_39,
+            Html5QrcodeSupportedFormats.UPC_A,
+            Html5QrcodeSupportedFormats.UPC_E,
+            Html5QrcodeSupportedFormats.ITF,
           ],
           verbose: false,
         });
@@ -85,9 +89,9 @@ export default function CameraScanner({
         const config = {
           fps: 10,
           qrbox: (vw: number, vh: number) => {
-            const minEdge = Math.min(vw, vh);
-            const size = Math.max(150, Math.min(260, Math.floor(minEdge * 0.78)));
-            return { width: size, height: size };
+            const w = Math.max(180, Math.min(300, Math.floor(vw * 0.82)));
+            const h = Math.max(140, Math.min(240, Math.floor(Math.min(vw, vh) * 0.72)));
+            return { width: w, height: h };
           },
         };
 
@@ -156,8 +160,14 @@ export default function CameraScanner({
       const fileScanner = new Html5Qrcode(fileContainerId, {
         formatsToSupport: [
           Html5QrcodeSupportedFormats.QR_CODE,
+          Html5QrcodeSupportedFormats.DATA_MATRIX,
           Html5QrcodeSupportedFormats.EAN_13,
+          Html5QrcodeSupportedFormats.EAN_8,
           Html5QrcodeSupportedFormats.CODE_128,
+          Html5QrcodeSupportedFormats.CODE_39,
+          Html5QrcodeSupportedFormats.UPC_A,
+          Html5QrcodeSupportedFormats.UPC_E,
+          Html5QrcodeSupportedFormats.ITF,
         ],
         verbose: false,
       });
