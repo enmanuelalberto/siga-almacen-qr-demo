@@ -15,9 +15,11 @@ import {
   X,
   FileCheck,
   RotateCcw,
+  HelpCircle,
 } from "lucide-react";
 import { useDemo } from "./DemoProvider";
 import { DemoRole, getRoleDisplayName } from "@/lib/demo-store";
+import HelpChatbot from "./HelpChatbot";
 
 const NAV_ITEMS: {
   href: string;
@@ -54,6 +56,7 @@ export default function DemoShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
   const { state, setRole, reset } = useDemo();
   const [drawerOpen, setDrawerOpen] = useState(false);
+  const [helpOpenSignal, setHelpOpenSignal] = useState(0);
 
   const visibleItems = NAV_ITEMS.filter(
     (item) => !item.roles || item.roles.includes(state.role)
@@ -98,6 +101,17 @@ export default function DemoShell({ children }: { children: React.ReactNode }) {
             );
           })}
         </nav>
+
+        <div className="px-3 pb-2">
+          <button
+            type="button"
+            onClick={() => setHelpOpenSignal((n) => n + 1)}
+            className="w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium bg-slate-800/80 text-teal-300 hover:bg-slate-800 hover:text-white transition cursor-pointer"
+          >
+            <HelpCircle className="w-4 h-4 shrink-0" />
+            <span className="truncate">Manual y Chat Ayuda</span>
+          </button>
+        </div>
 
         <div className="p-4 border-t border-slate-800 space-y-2">
           <label className="block text-[11px] text-slate-400">
@@ -186,6 +200,17 @@ export default function DemoShell({ children }: { children: React.ReactNode }) {
               })}
             </nav>
             <div className="pt-2 border-t border-slate-800 space-y-2">
+              <button
+                type="button"
+                onClick={() => {
+                  setDrawerOpen(false);
+                  setHelpOpenSignal((n) => n + 1);
+                }}
+                className="w-full flex items-center justify-center gap-2 py-2.5 rounded-xl bg-teal-900/50 border border-teal-700/60 text-teal-200 text-sm font-medium"
+              >
+                <HelpCircle className="w-4 h-4" />
+                Manual y Chat Ayuda
+              </button>
               <select
                 value={state.role}
                 onChange={(e) => setRole(e.target.value as DemoRole)}
@@ -273,6 +298,13 @@ export default function DemoShell({ children }: { children: React.ReactNode }) {
           Historial
         </Link>
       </nav>
+
+      <HelpChatbot
+        userName="Usuario Demo"
+        role={state.role}
+        isDemo
+        externalOpenSignal={helpOpenSignal}
+      />
     </div>
   );
 }
