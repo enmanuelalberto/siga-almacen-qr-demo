@@ -1,0 +1,43 @@
+@import "tailwindcss";
+
+:root {
+  color-scheme: light;
+}
+
+body {
+  background-color: #f8fafc;
+  color: #0f172a;
+  font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  -webkit-tap-highlight-color: transparent;
+}
+
+@media print {
+  .no-print {
+    display: none !important;
+  }
+
+  body {
+    background: #ffffff !important;
+  }
+
+  .print-a4-grid {
+    display: grid !important;
+    grid-template-columns: repeat(3, 1fr) !important;
+    gap: 8mm !important;
+    padding: 6mm !important;
+  }
+
+  .print-thermal-list {
+    display: block !important;
+  }
+
+  .print-thermal-label {
+    width: 50mm !important;
+    height: 28mm !important;
+    page-break-after: always !important;
+    break-after: page !important;
+    border: none !important;
+    margin: 0 !important;
+    padding: 2mm !important;
+  }
+}
