@@ -23,12 +23,17 @@ function normalizeGtinCandidates(gtin: string): string[] {
   const out = new Set<string>([gtin]);
   if (gtin.length === 14 && gtin.startsWith("0")) out.add(gtin.slice(1));
   if (gtin.length === 14 && gtin.startsWith("00")) out.add(gtin.slice(2));
+  if (gtin.length === 13 && gtin.startsWith("0")) out.add(gtin.slice(1));
+  if (gtin.length === 12) out.add(`0${gtin}`);
   return Array.from(out);
 }
 
 export function parseScannedProductCode(rawInput: string): ParsedBarcodePayload {
-  const raw = rawInput.trim();
+  const raw = rawInput.replace(/[\r\n]+/g, "").trim();
   const candidates = new Set<string>([raw]);
+  if (/^\d{8,14}$/.test(raw)) {
+    for (const c of normalizeGtinCandidates(raw)) candidates.add(c);
+  }
   let primaryCode = raw;
   let batchNumber: string | null = null;
   let expirationDate: string | null = null;

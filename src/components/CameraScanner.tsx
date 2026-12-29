@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useId, useRef, useState } from "react";
-import { Camera, CameraOff, ImageUp, Keyboard, Search } from "lucide-react";
+import { Camera, CameraOff, Flashlight, ImageUp, Keyboard, Search } from "lucide-react";
 
 interface CameraScannerProps {
   title: string;
@@ -9,6 +9,7 @@ interface CameraScannerProps {
   onScan: (value: string) => void;
   autoStart?: boolean;
   mobileAutoStart?: boolean;
+  compact?: boolean;
 }
 
 export default function CameraScanner({
@@ -17,6 +18,7 @@ export default function CameraScanner({
   onScan,
   autoStart = false,
   mobileAutoStart = false,
+  compact = false,
 }: CameraScannerProps) {
   const rawId = useId();
   const cleanId = rawId.replace(/[^a-zA-Z0-9]/g, "");
@@ -24,6 +26,12 @@ export default function CameraScanner({
   const fileContainerId = `scanner-file-${cleanId}`;
 
   const [cameraActive, setCameraActive] = useState(autoStart);
+  const [torchSupported, setTorchSupported] = useState(false);
+  const [torchOn, setTorchOn] = useState(false);
+  const scannerRef = useRef<{
+    applyVideoConstraints?: (c: MediaTrackConstraints) => Promise<void>;
+    getRunningTrackCapabilities?: () => MediaTrackCapabilities;
+  } | null>(null);
   const [cameraError, setCameraError] = useState("");
   const [manualValue, setManualValue] = useState("");
   const [lastScanned, setLastScanned] = useState("");
@@ -82,16 +90,25 @@ export default function CameraScanner({
             Html5QrcodeSupportedFormats.UPC_E,
             Html5QrcodeSupportedFormats.ITF,
           ],
+          experimentalFeatures: { useBarCodeDetectorIfSupported: true },
           verbose: false,
         });
         html5Qr = instance;
+        scannerRef.current = instance as unknown as typeof scannerRef.current;
 
         const config = {
-          fps: 10,
+          fps: 12,
           qrbox: (vw: number, vh: number) => {
-            const w = Math.max(180, Math.min(300, Math.floor(vw * 0.82)));
-            const h = Math.max(140, Math.min(240, Math.floor(Math.min(vw, vh) * 0.72)));
+            const w = Math.max(180, Math.min(300, Math.floor(vw * 0.84)));
+            const h = compact
+              ? Math.max(110, Math.min(180, Math.floor(vh * 0.65)))
+              : Math.max(140, Math.min(230, Math.floor(Math.min(vw, vh) * 0.72)));
             return { width: w, height: h };
+          },
+          videoConstraints: {
+            facingMode: "environment",
+            width: { ideal: 1280 },
+            height: { ideal: 720 },
           },
         };
 
@@ -123,9 +140,31 @@ export default function CameraScanner({
         try {
           await instance.start(cameraArg, config, onSuccess, () => {});
         } catch {
-          await instance.start({ facingMode: "user" }, config, onSuccess, () => {});
+          try {
+            await instance.start(
+              { facingMode: "environment" },
+              { fps: config.fps, qrbox: config.qrbox },
+              onSuccess,
+              () => {}
+            );
+          } catch {
+            await instance.start(
+              { facingMode: "user" },
+              { fps: config.fps, qrbox: config.qrbox },
+              onSuccess,
+              () => {}
+            );
+          }
         }
         started = true;
+        try {
+          const caps = instance.getRunningTrackCapabilities?.() as
+            | (MediaTrackCapabilities & { torch?: boolean })
+            | undefined;
+          setTorchSupported(Boolean(caps?.torch));
+        } catch {
+          setTorchSupported(false);
+        }
       } catch (err) {
         if (!cancelled) {
           const msg = err instanceof Error ? err.message : "Cámara no disponible";
@@ -139,6 +178,9 @@ export default function CameraScanner({
 
     return () => {
       cancelled = true;
+      setTorchSupported(false);
+      setTorchOn(false);
+      scannerRef.current = null;
       if (html5Qr && started) {
         html5Qr
           .stop()
@@ -146,7 +188,18 @@ export default function CameraScanner({
           .catch(() => {});
       }
     };
-  }, [cameraActive, containerId]);
+  }, [cameraActive, compact, containerId]);
+
+  async function toggleTorch() {
+    if (!scannerRef.current?.applyVideoConstraints) return;
+    const next = !torchOn;
+    try {
+      await scannerRef.current.applyVideoConstraints({
+        advanced: [{ torch: next } as unknown as MediaTrackConstraintSet],
+      });
+      setTorchOn(next);
+    } catch {}
+  }
 
   async function handleFileScan(e: React.ChangeEvent<HTMLInputElement>) {
     const file = e.target.files?.[0];
@@ -169,6 +222,7 @@ export default function CameraScanner({
           Html5QrcodeSupportedFormats.UPC_E,
           Html5QrcodeSupportedFormats.ITF,
         ],
+        experimentalFeatures: { useBarCodeDetectorIfSupported: true },
         verbose: false,
       });
       const decodedText = await fileScanner.scanFile(file, false);
@@ -210,6 +264,20 @@ export default function CameraScanner({
             <ImageUp className="w-3.5 h-3.5" />
             Foto / Imagen
           </button>
+          {cameraActive && torchSupported && (
+            <button
+              type="button"
+              onClick={toggleTorch}
+              className={`inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl text-xs font-semibold border cursor-pointer ${
+                torchOn
+                  ? "bg-amber-100 text-amber-900 border-amber-300"
+                  : "bg-white text-slate-700 border-slate-300 hover:bg-slate-50"
+              }`}
+            >
+              <Flashlight className="w-3.5 h-3.5" />
+              {torchOn ? "Flash ON" : "Flash"}
+            </button>
+          )}
           <button
             type="button"
             onClick={() => setCameraActive((v) => !v)}
@@ -238,7 +306,7 @@ export default function CameraScanner({
 
       {cameraActive && (
         <div className="overflow-hidden rounded-xl bg-slate-950 border border-slate-800">
-          <div id={containerId} className="w-full min-h-[240px]" />
+          <div id={containerId} className={`w-full ${compact ? "min-h-[180px]" : "min-h-[240px]"}`} />
         </div>
       )}
 

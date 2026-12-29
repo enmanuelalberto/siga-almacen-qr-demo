@@ -40,6 +40,7 @@ export default function DemoScanPage() {
   const [seqShelfId, setSeqShelfId] = useState<string | null>(null);
   const [selectedSlotId, setSelectedSlotId] = useState<string | null>(null);
   const [selectedRackOverviewId, setSelectedRackOverviewId] = useState<string | null>(null);
+  const [selectedProductOverviewId, setSelectedProductOverviewId] = useState<string | null>(null);
   const [feedback, setFeedback] = useState<{ ok: boolean; text: string } | null>(null);
 
   // Selected stock for EXIT / RELOCATION
@@ -60,6 +61,8 @@ export default function DemoScanPage() {
   const currentRackOverview = state.warehouses
     .flatMap((w) => w.racks)
     .find((r) => r.id === selectedRackOverviewId) ?? null;
+  const currentProductOverview =
+    state.products.find((p) => p.id === selectedProductOverviewId) ?? null;
 
   const contextStocks = (() => {
     let raw = state.stocks;
@@ -70,6 +73,13 @@ export default function DemoScanPage() {
         currentRackOverview.shelves.flatMap((sh) => sh.slots.map((sl) => sl.id))
       );
       raw = raw.filter((s) => slotIds.has(s.slotId));
+    } else if (currentProductOverview) {
+      const batchIds = new Set(
+        state.batches
+          .filter((b) => b.productId === currentProductOverview.id)
+          .map((b) => b.id)
+      );
+      raw = raw.filter((s) => batchIds.has(s.batchId));
     } else {
       return [];
     }
@@ -149,6 +159,7 @@ export default function DemoScanPage() {
       if (slot) {
         setSelectedSlotId(slot.id);
         setSelectedRackOverviewId(null);
+        setSelectedProductOverviewId(null);
         setSelectedStockId(null);
         return;
       }
@@ -158,12 +169,55 @@ export default function DemoScanPage() {
       if (rack && mode !== "ENTRY") {
         setSelectedRackOverviewId(rack.id);
         setSelectedSlotId(null);
+        setSelectedProductOverviewId(null);
         setSelectedStockId(null);
         return;
       }
-      setFeedback({ ok: false, text: `QR "${code}" no reconocido.` });
+
+      // Otherwise check if user scanned a registered PRODUCT barcode / PRD-... / LOT-... / GS1 directly
+      const parsed = parseScannedProductCode(raw);
+      const candidatesLower = parsed.candidates.map((c) => c.toLowerCase());
+      const prod = state.products.find((p) =>
+        candidatesLower.some((c) =>
+          [p.barcode, p.sku, p.qrCode].map((k) => k.toLowerCase()).includes(c)
+        )
+      );
+      if (prod) {
+        if (mode === "ENTRY") {
+          setEntryProdId(prod.id);
+          if (parsed.batchNumber || parsed.expirationDate) {
+            setBoxes((prev) =>
+              prev.map((b, idx) =>
+                idx === 0
+                  ? {
+                      ...b,
+                      batchNumber: parsed.batchNumber ?? b.batchNumber,
+                      expirationDate: parsed.expirationDate ?? b.expirationDate,
+                    }
+                  : b
+              )
+            );
+          }
+          setFeedback({
+            ok: true,
+            text: `Producto detectado: ${prod.name}. Ahora escanea el Estante / Bandeja / Puesto donde lo guardarás.`,
+          });
+          return;
+        }
+        setSelectedProductOverviewId(prod.id);
+        setSelectedSlotId(null);
+        setSelectedRackOverviewId(null);
+        setSelectedStockId(null);
+        setFeedback({
+          ok: true,
+          text: `Producto encontrado: ${prod.name} (código ${prod.barcode}).`,
+        });
+        return;
+      }
+
+      setFeedback({ ok: false, text: `QR o código "${code}" no reconocido.` });
     },
-    [allSlots, mode, scanFlow, seqRackId, seqShelfId, state.warehouses]
+    [allSlots, mode, scanFlow, seqRackId, seqShelfId, state.products, state.warehouses]
   );
 
   function handleProductScan(raw: string) {
@@ -298,7 +352,7 @@ export default function DemoScanPage() {
         </div>
       )}
 
-      {!currentSlot && !currentRackOverview ? (
+      {!currentSlot && !currentRackOverview && !currentProductOverview ? (
         <div className="space-y-3">
           {/* Quick demo simulator buttons */}
           <div className="bg-blue-50 border border-blue-200 rounded-2xl p-3 space-y-2">
@@ -355,14 +409,14 @@ export default function DemoScanPage() {
             mobileAutoStart
             title={
               mode === "EXIT"
-                ? "Escanea el QR del ESTANTE o del PUESTO"
+                ? "Escanea QR de ESTANTE/PUESTO o CÓDIGO DE BARRAS DEL PRODUCTO"
                 : !seqRackId
                   ? "Paso 1: Escanea el QR del ESTANTE"
                   : !seqShelfId
                     ? "Paso 2: Escanea el QR de la BANDEJA"
                     : "Paso 3: Escanea el QR del PUESTO"
             }
-            placeholder="Ej. ALM01-ESTA o ALM01-ESTA-BANDA-PTO1"
+            placeholder="QR (ALM01-...) o código de barras (775...)"
             onScan={handleLocationScan}
           />
         </div>
@@ -373,11 +427,17 @@ export default function DemoScanPage() {
               <div className="text-xs text-teal-300 font-semibold">
                 {currentSlot
                   ? `${currentSlot.warehouseName} (${currentSlot.floor ?? ""}) · QR: ${currentSlot.qrCode}`
-                  : `QR Estante: ${currentRackOverview?.qrCode}`}
+                  : currentRackOverview
+                    ? `QR Estante: ${currentRackOverview.qrCode}`
+                    : `Producto · Cód: ${currentProductOverview?.barcode}`}
               </div>
               <div className="text-lg font-bold flex items-center gap-2 mt-0.5">
                 <MapPin className="w-5 h-5 text-teal-400" />
-                {currentSlot ? currentSlot.displayLabel : currentRackOverview?.name}
+                {currentSlot
+                  ? currentSlot.displayLabel
+                  : currentRackOverview
+                    ? currentRackOverview.name
+                    : currentProductOverview?.name}
               </div>
             </div>
             <button
@@ -385,6 +445,7 @@ export default function DemoScanPage() {
               onClick={() => {
                 setSelectedSlotId(null);
                 setSelectedRackOverviewId(null);
+                setSelectedProductOverviewId(null);
                 setSeqRackId(null);
                 setSeqShelfId(null);
               }}
