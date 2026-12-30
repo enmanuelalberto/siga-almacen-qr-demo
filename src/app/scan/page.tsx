@@ -1,14 +1,16 @@
 "use client";
 
 import { useState, useCallback } from "react";
+import Link from "next/link";
 import CameraScanner from "@/components/CameraScanner";
+import DemoSalesPos from "@/components/DemoSalesPos";
 import { useDemo } from "@/components/DemoProvider";
 import {
   findAllSlots,
   isDemoBatchExpired,
   sortBatchesFefo,
 } from "@/lib/demo-store";
-import { extractQrCode, formatMultiUnit } from "@/lib/fefo";
+import { extractQrCode, formatCalendarDatePe, formatMultiUnit } from "@/lib/fefo";
 import { parseScannedProductCode } from "@/lib/barcode";
 import {
   ArrowDownToLine,
@@ -20,6 +22,7 @@ import {
   AlertTriangle,
   CheckCircle2,
   Plus,
+  ShoppingCart,
   Trash2,
 } from "lucide-react";
 
@@ -34,7 +37,9 @@ export default function DemoScanPage() {
   const { state, recordExit, recordMultiEntry, recordRelocation } = useDemo();
   const allSlots = findAllSlots(state);
 
-  const [mode, setMode] = useState<"EXIT" | "ENTRY" | "RELOCATION">("EXIT");
+  const [mode, setMode] = useState<"EXIT" | "SALE" | "ENTRY" | "RELOCATION">("EXIT");
+  const [saleInitProductCode, setSaleInitProductCode] = useState<string | undefined>(undefined);
+  const [saleInitSlotCode, setSaleInitSlotCode] = useState<string | undefined>(undefined);
   const [scanFlow, setScanFlow] = useState<"DIRECT" | "SEQUENTIAL">("DIRECT");
   const [seqRackId, setSeqRackId] = useState<string | null>(null);
   const [seqShelfId, setSeqShelfId] = useState<string | null>(null);
@@ -296,19 +301,35 @@ export default function DemoScanPage() {
   const entryProduct = state.products.find((p) => p.id === entryProdId);
 
   return (
-    <div className="space-y-4 max-w-3xl mx-auto">
-      <div>
-        <h1 className="text-xl md:text-2xl font-bold text-slate-900">
-          Escáner Móvil Demo (Cámara QR + Código de Barras)
-        </h1>
-        <p className="text-sm text-slate-500">
-          Prueba escanear con cámara real o usa los botones rápidos de demostración abajo
-        </p>
+    <div
+      className={
+        mode === "SALE"
+          ? "space-y-4 max-w-7xl mx-auto"
+          : "space-y-4 max-w-3xl mx-auto"
+      }
+    >
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+        <div>
+          <h1 className="text-xl md:text-2xl font-bold text-slate-900">
+            Escáner Móvil Demo (Cámara QR + Código de Barras)
+          </h1>
+          <p className="text-sm text-slate-500">
+            Prueba escanear con cámara real, vender en POS o usar los botones rápidos de demostración
+          </p>
+        </div>
+        <Link
+          href="/sales/"
+          className="inline-flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-xl bg-emerald-600 text-white text-xs sm:text-sm font-bold shrink-0"
+        >
+          <ShoppingCart className="w-4 h-4" />
+          POS Pantalla Completa
+        </Link>
       </div>
 
-      <div className="grid grid-cols-3 gap-2 bg-slate-200/70 p-1.5 rounded-2xl">
+      <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 bg-slate-200/70 p-1.5 rounded-2xl">
         {[
           { id: "EXIT", label: "Salida Rápida", icon: ArrowUpFromLine },
+          { id: "SALE", label: "Vender (POS)", icon: ShoppingCart },
           { id: "ENTRY", label: "Ingreso Guiado", icon: ArrowDownToLine },
           { id: "RELOCATION", label: "Reubicar", icon: ArrowLeftRight },
         ].map((t) => {
@@ -318,6 +339,18 @@ export default function DemoScanPage() {
               key={t.id}
               type="button"
               onClick={() => {
+                if (t.id === "SALE") {
+                  setSaleInitProductCode(
+                    currentProductOverview?.barcode ||
+                      activeExitItem?.product.barcode ||
+                      undefined
+                  );
+                  setSaleInitSlotCode(
+                    !currentProductOverview && !activeExitItem
+                      ? currentSlot?.qrCode || currentRackOverview?.qrCode || undefined
+                      : undefined
+                  );
+                }
                 setMode(t.id as typeof mode);
                 setScanFlow(t.id === "ENTRY" ? "SEQUENTIAL" : "DIRECT");
                 setSeqRackId(null);
@@ -325,7 +358,13 @@ export default function DemoScanPage() {
                 setFeedback(null);
               }}
               className={`py-2.5 px-2 rounded-xl text-xs sm:text-sm font-bold flex items-center justify-center gap-1.5 cursor-pointer ${
-                mode === t.id ? "bg-white text-teal-700 shadow-sm" : "text-slate-600"
+                mode === t.id
+                  ? t.id === "SALE"
+                    ? "bg-emerald-600 text-white shadow-sm"
+                    : "bg-white text-teal-700 shadow-sm"
+                  : t.id === "SALE"
+                    ? "bg-emerald-50 text-emerald-800 hover:bg-emerald-100"
+                    : "text-slate-600"
               }`}
             >
               <Icon className="w-4 h-4" />
@@ -334,6 +373,16 @@ export default function DemoScanPage() {
           );
         })}
       </div>
+
+      {mode === "SALE" ? (
+        <DemoSalesPos
+          embedded
+          defaultCameraOpen
+          initialProductCode={saleInitProductCode}
+          initialSlotCode={saleInitSlotCode}
+        />
+      ) : (
+        <>
 
       {feedback && (
         <div
@@ -879,6 +928,8 @@ export default function DemoScanPage() {
               </button>
             </form>
           )}
+        </>
+      )}
         </>
       )}
     </div>

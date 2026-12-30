@@ -5,8 +5,10 @@ import { Barcode, Camera, Edit3, MapPin, PackagePlus, Pill, Plus, Search, X } fr
 import CameraScanner from "@/components/CameraScanner";
 import { useDemo } from "@/components/DemoProvider";
 import { DemoProduct, findAllSlots } from "@/lib/demo-store";
-import { formatMultiUnit, getExpiryStatus } from "@/lib/fefo";
+import { formatCalendarDatePe, formatMultiUnit, getExpiryStatus } from "@/lib/fefo";
 import { parseScannedProductCode } from "@/lib/barcode";
+import { formatPEN, parseNonNegativePrice } from "@/lib/pricing";
+import { getIgvShortLabel, normalizeIgvType, SUNAT_IGV_TYPE_OPTIONS } from "@/lib/sunat-catalogs";
 
 export default function DemoProductsPage() {
   const { state, updateState } = useDemo();
@@ -46,6 +48,9 @@ export default function DemoProductsPage() {
   const [barcode, setBarcode] = useState("");
   const [baseUnitName, setBaseUnitName] = useState("Tableta");
   const [boxFactor, setBoxFactor] = useState(100);
+  const [purchasePrice, setPurchasePrice] = useState("0");
+  const [salePrice, setSalePrice] = useState("0");
+  const [igvType, setIgvType] = useState<"10" | "20" | "30">("10");
   const [selSlotId, setSelSlotId] = useState("");
   const [initBatch, setInitBatch] = useState("");
   const [initExp, setInitExp] = useState("");
@@ -77,6 +82,9 @@ export default function DemoProductsPage() {
     setBarcode("");
     setBaseUnitName("Tableta");
     setBoxFactor(100);
+    setPurchasePrice("0");
+    setSalePrice("0");
+    setIgvType("10");
     setSelSlotId("");
     setInitBatch("");
     setInitExp("");
@@ -97,6 +105,9 @@ export default function DemoProductsPage() {
     setDescription(p.description ?? "");
     setBarcode(p.barcode);
     setBaseUnitName(p.baseUnitName);
+    setPurchasePrice(String(p.purchasePrice ?? 0));
+    setSalePrice(String(p.salePrice ?? 0));
+    setIgvType(p.igvType ?? "10");
     const boxU = p.units.find((u) => u.unitName.toLowerCase() === "caja");
     setBoxFactor(boxU ? boxU.factorToBase : 1);
     setShowBarcodeScanner(false);
@@ -254,11 +265,20 @@ export default function DemoProductsPage() {
 
   function createProduct(e: React.FormEvent) {
     e.preventDefault();
+    let cleanPurchase = 0;
+    let cleanSale = 0;
+    try {
+      cleanPurchase = parseNonNegativePrice(purchasePrice);
+      cleanSale = parseNonNegativePrice(salePrice);
+    } catch {
+      return;
+    }
+    const cleanIgv = normalizeIgvType(igvType);
     const units = [
       ...(boxFactor > 1
-        ? [{ unitName: "Caja", factorToBase: boxFactor, isDefaultEntry: true }]
+        ? [{ unitName: "Caja", factorToBase: boxFactor, sunatUnitCode: "BX", isDefaultEntry: true }]
         : []),
-      { unitName: baseUnitName || "Unidad", factorToBase: 1, isDefaultExit: true },
+      { unitName: baseUnitName || "Unidad", factorToBase: 1, sunatUnitCode: "NIU", isDefaultExit: true },
     ];
 
     if (editingId) {
@@ -278,6 +298,9 @@ export default function DemoProductsPage() {
                 description: description || undefined,
                 barcode: barcode || p.barcode,
                 baseUnitName: baseUnitName || "Unidad",
+                purchasePrice: cleanPurchase,
+                salePrice: cleanSale,
+                igvType: cleanIgv,
                 units,
               }
             : p
@@ -305,6 +328,9 @@ export default function DemoProductsPage() {
       category: "Medicamento",
       baseUnitName: baseUnitName || "Unidad",
       minStockBase: 20,
+      purchasePrice: cleanPurchase,
+      salePrice: cleanSale,
+      igvType: cleanIgv,
       requiresColdChain: false,
       requiresPrescription: false,
       units,
@@ -657,6 +683,35 @@ export default function DemoProductsPage() {
               onChange={(e) => setDescription(e.target.value)}
               className="px-3 py-2 rounded-xl border border-slate-300 text-sm"
             />
+            <input
+              type="number"
+              min={0}
+              step="0.0001"
+              placeholder="Precio Compra Base (S/)"
+              value={purchasePrice}
+              onChange={(e) => setPurchasePrice(e.target.value)}
+              className="px-3 py-2 rounded-xl border border-slate-300 text-sm font-mono"
+            />
+            <input
+              type="number"
+              min={0}
+              step="0.0001"
+              placeholder="Precio Venta Base (S/)"
+              value={salePrice}
+              onChange={(e) => setSalePrice(e.target.value)}
+              className="px-3 py-2 rounded-xl border border-slate-300 text-sm font-mono"
+            />
+            <select
+              value={igvType}
+              onChange={(e) => setIgvType(normalizeIgvType(e.target.value))}
+              className="sm:col-span-2 px-3 py-2 rounded-xl border border-slate-300 text-sm bg-white"
+            >
+              {SUNAT_IGV_TYPE_OPTIONS.map((o) => (
+                <option key={o.code} value={o.code}>
+                  {o.label}
+                </option>
+              ))}
+            </select>
           </div>
 
           {!editingId && (
@@ -752,6 +807,17 @@ export default function DemoProductsPage() {
                     <span className="font-mono">SKU: {p.sku}</span>
                     <span className="inline-flex items-center gap-1 font-mono">
                       <Barcode className="w-3.5 h-3.5" /> {p.barcode}
+                    </span>
+                  </div>
+                  <div className="flex flex-wrap gap-2 mt-1 text-xs">
+                    <span className="px-2 py-0.5 rounded bg-slate-100 text-slate-700 font-semibold">
+                      Compra: {formatPEN(p.purchasePrice ?? 0, { unitPrecision: true })} / {p.baseUnitName}
+                    </span>
+                    <span className="px-2 py-0.5 rounded bg-emerald-100 text-emerald-800 font-bold">
+                      Venta: {formatPEN(p.salePrice ?? 0, { unitPrecision: true })} / {p.baseUnitName}
+                    </span>
+                    <span className="px-2 py-0.5 rounded bg-sky-50 text-sky-800 font-semibold">
+                      {getIgvShortLabel(p.igvType ?? "10")}
                     </span>
                   </div>
                 </div>
@@ -901,7 +967,7 @@ export default function DemoProductsPage() {
                               }`}
                             >
                               {b.expirationDate
-                                ? `Vence: ${new Date(b.expirationDate).toLocaleDateString("es-PE")}`
+                                ? `Vence: ${formatCalendarDatePe(b.expirationDate)}`
                                 : "Sin vencimiento"}
                             </span>
                           </span>

@@ -16,6 +16,8 @@ import {
   FileCheck,
   RotateCcw,
   HelpCircle,
+  ShoppingCart,
+  ReceiptText,
 } from "lucide-react";
 import { useDemo } from "./DemoProvider";
 import { DemoRole, getRoleDisplayName } from "@/lib/demo-store";
@@ -32,6 +34,18 @@ const NAV_ITEMS: {
     href: "/scan/",
     label: "Escáner QR / Barras",
     icon: QrCode,
+    roles: ["ADMIN", "WAREHOUSE_MANAGER", "OPERATOR"],
+  },
+  {
+    href: "/sales/",
+    label: "Ventas (POS)",
+    icon: ShoppingCart,
+    roles: ["ADMIN", "WAREHOUSE_MANAGER", "OPERATOR"],
+  },
+  {
+    href: "/billing/",
+    label: "Facturación SUNAT",
+    icon: ReceiptText,
     roles: ["ADMIN", "WAREHOUSE_MANAGER", "OPERATOR"],
   },
   { href: "/locations/", label: "Estantes, Bandejas y QR", icon: MapPin },

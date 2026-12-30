@@ -32,6 +32,16 @@ export default function CameraScanner({
     applyVideoConstraints?: (c: MediaTrackConstraints) => Promise<void>;
     getRunningTrackCapabilities?: () => MediaTrackCapabilities;
   } | null>(null);
+
+  useEffect(() => {
+    if (!mobileAutoStart || typeof window === "undefined") return;
+    const isMobile =
+      window.innerWidth < 768 ||
+      /Android|iPhone|iPad|iPod/i.test(navigator.userAgent);
+    if (isMobile && window.isSecureContext) {
+      setCameraActive(true);
+    }
+  }, [mobileAutoStart]);
   const [cameraError, setCameraError] = useState("");
   const [manualValue, setManualValue] = useState("");
   const [lastScanned, setLastScanned] = useState("");
@@ -46,16 +56,6 @@ export default function CameraScanner({
   });
 
   useEffect(() => {
-    if (!mobileAutoStart || typeof window === "undefined") return;
-    const isMobile =
-      window.innerWidth < 768 ||
-      /Android|iPhone|iPad|iPod/i.test(navigator.userAgent);
-    if (isMobile && window.isSecureContext) {
-      setCameraActive(true);
-    }
-  }, [mobileAutoStart]);
-
-  useEffect(() => {
     if (!cameraActive) return;
 
     let cancelled = false;
@@ -64,9 +64,22 @@ export default function CameraScanner({
 
     async function startScanner() {
       setCameraError("");
+
       if (typeof window !== "undefined" && !window.isSecureContext) {
         setCameraError(
-          "La cámara requiere HTTPS. Usa 'Foto / Imagen' o los botones de prueba."
+          "El navegador bloquea la cámara en vivo porque la página no está en HTTPS ni en localhost. Usa el botón 'Foto / Imagen' o escribe el código abajo."
+        );
+        setCameraActive(false);
+        return;
+      }
+
+      if (
+        typeof navigator === "undefined" ||
+        !navigator.mediaDevices ||
+        !navigator.mediaDevices.getUserMedia
+      ) {
+        setCameraError(
+          "Tu navegador no expone cámara web en este contexto. Usa 'Foto / Imagen' o el campo manual."
         );
         setCameraActive(false);
         return;
@@ -78,18 +91,20 @@ export default function CameraScanner({
         );
         if (cancelled) return;
 
+        const supportedFormats = [
+          Html5QrcodeSupportedFormats.QR_CODE,
+          Html5QrcodeSupportedFormats.DATA_MATRIX,
+          Html5QrcodeSupportedFormats.EAN_13,
+          Html5QrcodeSupportedFormats.EAN_8,
+          Html5QrcodeSupportedFormats.CODE_128,
+          Html5QrcodeSupportedFormats.CODE_39,
+          Html5QrcodeSupportedFormats.UPC_A,
+          Html5QrcodeSupportedFormats.UPC_E,
+          Html5QrcodeSupportedFormats.ITF,
+        ];
+
         const instance = new Html5Qrcode(containerId, {
-          formatsToSupport: [
-            Html5QrcodeSupportedFormats.QR_CODE,
-            Html5QrcodeSupportedFormats.DATA_MATRIX,
-            Html5QrcodeSupportedFormats.EAN_13,
-            Html5QrcodeSupportedFormats.EAN_8,
-            Html5QrcodeSupportedFormats.CODE_128,
-            Html5QrcodeSupportedFormats.CODE_39,
-            Html5QrcodeSupportedFormats.UPC_A,
-            Html5QrcodeSupportedFormats.UPC_E,
-            Html5QrcodeSupportedFormats.ITF,
-          ],
+          formatsToSupport: supportedFormats,
           experimentalFeatures: { useBarCodeDetectorIfSupported: true },
           verbose: false,
         });
@@ -134,12 +149,16 @@ export default function CameraScanner({
             );
             cameraArg = (backCam ?? cameras[0]).id;
           }
-        } catch {}
+        } catch {
+          // Fallback to facingMode constraint if getCameras fails
+        }
 
         if (cancelled) return;
+
         try {
           await instance.start(cameraArg, config, onSuccess, () => {});
         } catch {
+          // Fallback to simple constraints / any camera if HD or back id failed
           try {
             await instance.start(
               { facingMode: "environment" },
@@ -156,6 +175,7 @@ export default function CameraScanner({
             );
           }
         }
+
         started = true;
         try {
           const caps = instance.getRunningTrackCapabilities?.() as
@@ -167,8 +187,13 @@ export default function CameraScanner({
         }
       } catch (err) {
         if (!cancelled) {
-          const msg = err instanceof Error ? err.message : "Cámara no disponible";
-          setCameraError(`No se pudo iniciar la cámara (${msg}).`);
+          const msg =
+            err instanceof Error
+              ? err.message
+              : "No se pudo acceder a la cámara.";
+          setCameraError(
+            `No se pudo iniciar la cámara (${msg}). Puedes usar 'Foto / Imagen' o ingresar el código manualmente.`
+          );
           setCameraActive(false);
         }
       }
@@ -198,7 +223,9 @@ export default function CameraScanner({
         advanced: [{ torch: next } as unknown as MediaTrackConstraintSet],
       });
       setTorchOn(next);
-    } catch {}
+    } catch {
+      // Ignore if device rejects torch toggle
+    }
   }
 
   async function handleFileScan(e: React.ChangeEvent<HTMLInputElement>) {
@@ -206,6 +233,7 @@ export default function CameraScanner({
     e.target.value = "";
     if (!file) return;
     setCameraError("");
+
     try {
       const { Html5Qrcode, Html5QrcodeSupportedFormats } = await import(
         "html5-qrcode"
@@ -230,7 +258,9 @@ export default function CameraScanner({
       setLastScanned(decodedText);
       onScanRef.current(decodedText);
     } catch {
-      setCameraError("No se detectó ningún código QR o de barras en la imagen.");
+      setCameraError(
+        "No se detectó ningún código QR o de barras claro en la foto/imagen. Intenta acercar más o enfocar mejor."
+      );
     }
   }
 
@@ -247,7 +277,7 @@ export default function CameraScanner({
     <div className="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm space-y-3">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h3 className="font-semibold text-slate-800 text-sm">{title}</h3>
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           <input
             ref={fileInputRef}
             type="file"
@@ -264,6 +294,7 @@ export default function CameraScanner({
             <ImageUp className="w-3.5 h-3.5" />
             Foto / Imagen
           </button>
+
           {cameraActive && torchSupported && (
             <button
               type="button"
@@ -278,6 +309,7 @@ export default function CameraScanner({
               {torchOn ? "Flash ON" : "Flash"}
             </button>
           )}
+
           <button
             type="button"
             onClick={() => setCameraActive((v) => !v)}
@@ -302,6 +334,7 @@ export default function CameraScanner({
         </div>
       </div>
 
+      {/* Hidden element required by html5-qrcode for file decoding */}
       <div id={fileContainerId} className="hidden" />
 
       {cameraActive && (
@@ -323,7 +356,7 @@ export default function CameraScanner({
       )}
 
       <form onSubmit={submitManual} className="flex gap-2">
-        <div className="relative flex-1">
+        <div className="relative flex-1 min-w-0">
           <Keyboard className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
           <input
             type="text"
@@ -335,7 +368,7 @@ export default function CameraScanner({
         </div>
         <button
           type="submit"
-          className="px-4 py-2.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-sm font-medium inline-flex items-center gap-1.5 cursor-pointer"
+          className="px-4 py-2.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-sm font-medium inline-flex items-center gap-1.5 shrink-0 cursor-pointer"
         >
           <Search className="w-4 h-4" />
           Buscar

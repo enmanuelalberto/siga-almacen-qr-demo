@@ -11,7 +11,10 @@ import {
   PackageMinus,
   Pill,
   QrCode,
+  ShoppingCart,
+  ReceiptText,
 } from "lucide-react";
+import { formatPEN } from "@/lib/pricing";
 import { useDemo } from "@/components/DemoProvider";
 import {
   findAllSlots,
@@ -95,16 +98,32 @@ export default function DemoDashboardPage() {
             Panel de Control del Almacén
           </h1>
           <p className="text-sm text-slate-500">
-            Control por Piso, Estante, Bandeja, Puesto, Lotes y FEFO
+            Control por Piso, Estante, Bandeja, Puesto, Lotes, Ventas POS y Facturación SUNAT
           </p>
         </div>
-        <Link
-          href="/scan/"
-          className="inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-teal-600 hover:bg-teal-700 text-white font-semibold text-sm shadow-sm"
-        >
-          <QrCode className="w-4 h-4" />
-          Abrir Escáner QR / Barras
-        </Link>
+        <div className="flex flex-wrap gap-2">
+          <Link
+            href="/sales/"
+            className="inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-semibold text-sm shadow-sm"
+          >
+            <ShoppingCart className="w-4 h-4" />
+            Vender (POS · {formatPEN(state.sales.filter((s) => s.status === "COMPLETED").reduce((a, b) => a + b.total, 0))})
+          </Link>
+          <Link
+            href="/billing/"
+            className="inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl border border-slate-300 bg-white hover:bg-slate-50 text-slate-800 font-semibold text-sm shadow-sm"
+          >
+            <ReceiptText className="w-4 h-4 text-teal-600" />
+            SUNAT ({state.fiscalDocuments.length})
+          </Link>
+          <Link
+            href="/scan/"
+            className="inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-teal-600 hover:bg-teal-700 text-white font-semibold text-sm shadow-sm"
+          >
+            <QrCode className="w-4 h-4" />
+            Escáner QR / Barras
+          </Link>
+        </div>
       </div>
 
       <div className="grid grid-cols-2 lg:grid-cols-5 gap-3 md:gap-4">

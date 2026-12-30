@@ -3,7 +3,8 @@
 import { Download, FileSpreadsheet, FileText } from "lucide-react";
 import { useDemo } from "@/components/DemoProvider";
 import { findAllSlots } from "@/lib/demo-store";
-import { formatMultiUnit } from "@/lib/fefo";
+import { formatCalendarDatePe, formatMultiUnit } from "@/lib/fefo";
+import { roundMoney } from "@/lib/pricing";
 
 export default function DemoReportsPage() {
   const { state } = useDemo();
@@ -18,9 +19,11 @@ export default function DemoReportsPage() {
         SKU: p?.sku ?? "",
         Producto: p?.name ?? "",
         Lote: b?.batchNumber ?? "",
-        Vencimiento: b?.expirationDate ?? "-",
+        Vencimiento: b?.expirationDate ? formatCalendarDatePe(b.expirationDate) : "-",
         Ubicacion: `${sl?.warehouseName ?? ""} · ${sl?.displayLabel ?? ""}`,
         Cantidad: p ? formatMultiUnit(st.quantityBase, p.units, p.baseUnitName) : st.quantityBase,
+        PrecioVenta: p ? roundMoney(p.salePrice ?? 0, 4) : 0,
+        ValorVenta: p ? roundMoney(st.quantityBase * (p.salePrice ?? 0), 2) : 0,
       };
     });
 
@@ -34,10 +37,10 @@ export default function DemoReportsPage() {
       const { jsPDF } = await import("jspdf");
       const autoTable = (await import("jspdf-autotable")).default;
       const doc = new jsPDF({ orientation: "landscape" });
-      doc.text("SIGA-QR Demo — Inventario por Ubicación y Lote", 14, 14);
+      doc.text("SIGA-QR Demo — Inventario Valorizado por Ubicación y Lote", 14, 14);
       autoTable(doc, {
         startY: 20,
-        head: [["SKU", "Producto", "Lote", "Vencimiento", "Ubicación", "Cantidad"]],
+        head: [["SKU", "Producto", "Lote", "Vencimiento", "Ubicación", "Cantidad", "P. Venta", "Valor S/"]],
         body: rows.map((r) => Object.values(r).map(String)),
       });
       doc.save("demo_inventario.pdf");
