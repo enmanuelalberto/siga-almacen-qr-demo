@@ -266,52 +266,79 @@ export default function DemoShell({ children }: { children: React.ReactNode }) {
       </main>
 
       {/* Mobile Bottom Nav */}
-      <nav className="no-print md:hidden fixed bottom-0 inset-x-0 z-30 bg-white border-t border-slate-200 px-2 py-1.5 grid grid-cols-5 items-center shadow-lg">
-        <Link
-          href="/"
-          className={`flex flex-col items-center py-1 text-[11px] font-medium ${
-            isActive("/") ? "text-teal-700" : "text-slate-500"
-          }`}
-        >
-          <LayoutDashboard className="w-5 h-5 mb-0.5" />
-          Inicio
-        </Link>
-        <Link
-          href="/locations/"
-          className={`flex flex-col items-center py-1 text-[11px] font-medium ${
-            isActive("/locations/") ? "text-teal-700" : "text-slate-500"
-          }`}
-        >
-          <MapPin className="w-5 h-5 mb-0.5" />
-          Puestos
-        </Link>
-        <Link href="/scan/" className="flex flex-col items-center -mt-5">
-          <div className="w-14 h-14 rounded-2xl bg-teal-600 text-white shadow-lg flex items-center justify-center border-4 border-white">
-            <QrCode className="w-7 h-7" />
-          </div>
-          <span className="text-[11px] font-semibold text-teal-700 mt-0.5">
-            Escanear
-          </span>
-        </Link>
-        <Link
-          href="/requests/"
-          className={`flex flex-col items-center py-1 text-[11px] font-medium ${
-            isActive("/requests/") ? "text-teal-700" : "text-slate-500"
-          }`}
-        >
-          <FileCheck className="w-5 h-5 mb-0.5" />
-          Pedidos
-        </Link>
-        <Link
-          href="/kardex/"
-          className={`flex flex-col items-center py-1 text-[11px] font-medium ${
-            isActive("/kardex/") ? "text-teal-700" : "text-slate-500"
-          }`}
-        >
-          <History className="w-5 h-5 mb-0.5" />
-          Historial
-        </Link>
-      </nav>
+      {(() => {
+        const canSell = ["ADMIN", "WAREHOUSE_MANAGER", "OPERATOR"].includes(state.role);
+        return (
+          <nav className="no-print md:hidden fixed bottom-0 inset-x-0 z-30 bg-white border-t border-slate-200 px-2 py-1.5 grid grid-cols-5 items-center shadow-lg">
+            <Link
+              href="/"
+              className={`flex flex-col items-center py-1 text-[11px] font-medium ${
+                isActive("/") ? "text-teal-700" : "text-slate-500"
+              }`}
+            >
+              <LayoutDashboard className="w-5 h-5 mb-0.5" />
+              Inicio
+            </Link>
+            <Link
+              href={canSell ? "/sales/" : "/locations/"}
+              className={`flex flex-col items-center py-1 text-[11px] font-medium ${
+                isActive(canSell ? "/sales/" : "/locations/")
+                  ? "text-teal-700"
+                  : "text-slate-500"
+              }`}
+            >
+              {canSell ? (
+                <>
+                  <ShoppingCart className="w-5 h-5 mb-0.5" />
+                  Ventas
+                </>
+              ) : (
+                <>
+                  <MapPin className="w-5 h-5 mb-0.5" />
+                  Puestos
+                </>
+              )}
+            </Link>
+            <Link href="/scan/" className="flex flex-col items-center -mt-5">
+              <div className="w-14 h-14 rounded-2xl bg-teal-600 text-white shadow-lg flex items-center justify-center border-4 border-white">
+                <QrCode className="w-7 h-7" />
+              </div>
+              <span className="text-[11px] font-semibold text-teal-700 mt-0.5">
+                Escanear
+              </span>
+            </Link>
+            <Link
+              href={canSell ? "/billing/" : "/requests/"}
+              className={`flex flex-col items-center py-1 text-[11px] font-medium ${
+                isActive(canSell ? "/billing/" : "/requests/")
+                  ? "text-teal-700"
+                  : "text-slate-500"
+              }`}
+            >
+              {canSell ? (
+                <>
+                  <ReceiptText className="w-5 h-5 mb-0.5" />
+                  SUNAT
+                </>
+              ) : (
+                <>
+                  <FileCheck className="w-5 h-5 mb-0.5" />
+                  Pedidos
+                </>
+              )}
+            </Link>
+            <Link
+              href="/kardex/"
+              className={`flex flex-col items-center py-1 text-[11px] font-medium ${
+                isActive("/kardex/") ? "text-teal-700" : "text-slate-500"
+              }`}
+            >
+              <History className="w-5 h-5 mb-0.5" />
+              Historial
+            </Link>
+          </nav>
+        );
+      })()}
 
       <HelpChatbot
         userName="Usuario Demo"

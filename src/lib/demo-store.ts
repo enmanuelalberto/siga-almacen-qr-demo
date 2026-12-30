@@ -213,6 +213,7 @@ export function buildDemoSimulatedSignedDoc(params: {
   customer: { docType: string; docNumber: string; name: string; address: string | null };
   items: SunatTaxInputItem[];
   globalDiscount?: number;
+  fixedIdPrefix?: string;
   relatedDoc?: { id: string; docType: string; fullNumber: string; reasonCode: string; reasonDescription: string } | null;
   saleId?: string | null;
   saleRef?: { id: string; code: string; status: string; paymentMethod: string } | null;
@@ -270,16 +271,14 @@ export function buildDemoSimulatedSignedDoc(params: {
     items: breakdown.items,
   });
 
-  // Hash determinista simulado para demostración interactiva de firma Greenter
+  // Hash determinista idéntico en SSR y navegador (sin mismatch de hidratación)
   let hashAcc = 2166136261;
   for (let i = 0; i < xmlUnsigned.length; i++) {
     hashAcc ^= xmlUnsigned.charCodeAt(i);
     hashAcc = Math.imul(hashAcc, 16777619);
   }
-  const digestValue =
-    typeof window !== "undefined"
-      ? window.btoa(`SIGAQR-DEMO-${Math.abs(hashAcc).toString(36)}`).slice(0, 28) + "="
-      : "DemoGreenterHashSHA1abc12=";
+  const digestSeed = Math.abs(hashAcc).toString(36).toUpperCase().padEnd(16, "0");
+  const digestValue = `SIGA${digestSeed}=`;
 
   const qrPayload =
     params.docType === "01" || params.docType === "03"
@@ -317,8 +316,10 @@ export function buildDemoSimulatedSignedDoc(params: {
   </cac:DocumentResponse>
 </ar:ApplicationResponse>`;
 
+  const idToken = params.fixedIdPrefix || `${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
+
   return {
-    id: `fd-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+    id: `fd-${idToken}`,
     saleId: params.saleId ?? null,
     relatedDocumentId: params.relatedDoc?.id ?? null,
     relatedDocument: params.relatedDoc
@@ -361,14 +362,14 @@ export function buildDemoSimulatedSignedDoc(params: {
     ),
     cdrXml,
     installments: params.installments.map((c, idx) => ({
-      id: `inst-${Date.now()}-${idx}`,
+      id: `inst-${idToken}-${idx}`,
       label: c.label,
       amount: roundMoney(c.amount, 2),
       currency: c.currency,
       dueDate: c.dueDate.toISOString(),
     })),
     items: breakdown.items.map((it) => ({
-      id: `fdi-${Date.now()}-${it.lineNumber}`,
+      id: `fdi-${idToken}-${it.lineNumber}`,
       lineNumber: it.lineNumber,
       sku: it.sku,
       description: it.description,
@@ -391,6 +392,10 @@ function relatedFullNumber(val: string): string {
 }
 
 export function createInitialDemoState(): DemoState {
+  const seedDate = new Date("2026-12-29T18:00:00.000Z");
+  const seedIso = seedDate.toISOString();
+  const seedEarlierIso = "2026-12-29T17:00:00.000Z";
+
   const fiscalCompany: DemoFiscalCompany = {
     id: "default",
     ruc: "20000000001",
@@ -413,7 +418,8 @@ export function createInitialDemoState(): DemoState {
     docType: "03",
     series: "B001",
     correlative: 1,
-    issueDate: new Date(),
+    issueDate: seedDate,
+    fixedIdPrefix: "demo-seed-1",
     paymentTermsType: "Contado",
     pendingAmount: 0,
     installments: [],
@@ -464,7 +470,7 @@ export function createInitialDemoState(): DemoState {
       notes: "Venta demo con Boleta Electrónica + QR",
       cancelReason: null,
       cancelledAt: null,
-      createdAt: new Date().toISOString(),
+      createdAt: seedIso,
       user: { id: "demo-user", name: "Administrador Demo", role: "ADMIN" },
       fiscalDocuments: [sampleFiscalDoc],
       items: [
@@ -523,7 +529,7 @@ export function createInitialDemoState(): DemoState {
       notes: "Nota de venta lista para convertir a Boleta o Factura",
       cancelReason: null,
       cancelledAt: null,
-      createdAt: new Date(Date.now() - 3600_000).toISOString(),
+      createdAt: seedEarlierIso,
       user: { id: "demo-user", name: "Administrador Demo", role: "ADMIN" },
       fiscalDocuments: [],
       items: [
@@ -823,7 +829,7 @@ export function createInitialDemoState(): DemoState {
         quantityBase: 150,
         reason: "Inventario inicial de demostración",
         userName: "Administrador Demo",
-        createdAt: new Date().toISOString(),
+        createdAt: seedEarlierIso,
       },
       {
         id: "mv-2",
@@ -836,7 +842,7 @@ export function createInitialDemoState(): DemoState {
         quantityBase: 200,
         reason: "Ingreso inicial de demostración",
         userName: "Administrador Demo",
-        createdAt: new Date().toISOString(),
+        createdAt: seedEarlierIso,
       },
     ],
     requests: [
@@ -851,7 +857,7 @@ export function createInitialDemoState(): DemoState {
         quantityRequested: 5,
         quantityBase: 50,
         notes: "Reposición semanal",
-        createdAt: new Date().toISOString(),
+        createdAt: seedEarlierIso,
       },
     ],
     customers: [

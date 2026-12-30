@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useCallback } from "react";
+import { useState, useCallback, useEffect } from "react";
 import Link from "next/link";
 import CameraScanner from "@/components/CameraScanner";
 import DemoSalesPos from "@/components/DemoSalesPos";
@@ -40,6 +40,16 @@ export default function DemoScanPage() {
   const [mode, setMode] = useState<"EXIT" | "SALE" | "ENTRY" | "RELOCATION">("EXIT");
   const [saleInitProductCode, setSaleInitProductCode] = useState<string | undefined>(undefined);
   const [saleInitSlotCode, setSaleInitSlotCode] = useState<string | undefined>(undefined);
+
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    const flow = new URLSearchParams(window.location.search).get("flow");
+    if (flow === "sale") setMode("SALE");
+    else if (flow === "entry") {
+      setMode("ENTRY");
+      setScanFlow("SEQUENTIAL");
+    }
+  }, []);
   const [scanFlow, setScanFlow] = useState<"DIRECT" | "SEQUENTIAL">("DIRECT");
   const [seqRackId, setSeqRackId] = useState<string | null>(null);
   const [seqShelfId, setSeqShelfId] = useState<string | null>(null);
@@ -266,7 +276,7 @@ export default function DemoScanPage() {
       setExitUnit(def);
       setShowExitProductScanner(false);
       const expTxt = matchItem.batch.expirationDate
-        ? `Vence: ${new Date(matchItem.batch.expirationDate).toLocaleDateString("es-PE")}`
+        ? `Vence: ${formatCalendarDatePe(matchItem.batch.expirationDate)}`
         : "Sin vencimiento";
       setFeedback({
         ok: true,
@@ -293,7 +303,7 @@ export default function DemoScanPage() {
     const expHint = parsed.expirationDate
       ? ` · Vencimiento detectado: ${parsed.expirationDate}`
       : existingBatches[0]?.expirationDate
-        ? ` · Venc. actual: ${new Date(existingBatches[0].expirationDate).toLocaleDateString("es-PE")}`
+        ? ` · Venc. actual: ${formatCalendarDatePe(existingBatches[0].expirationDate)}`
         : "";
     setFeedback({ ok: true, text: `Producto listo: ${prod.name}${expHint}` });
   }
@@ -549,7 +559,7 @@ export default function DemoScanPage() {
                         Lote: {item.batch.batchNumber} ·{" "}
                         <span className="font-semibold text-amber-800">
                           {item.batch.expirationDate
-                            ? `Vence: ${new Date(item.batch.expirationDate).toLocaleDateString("es-PE")}`
+                            ? `Vence: ${formatCalendarDatePe(item.batch.expirationDate)}`
                             : "Sin vencimiento"}
                         </span>{" "}
                         · {item.slot.displayLabel}
@@ -610,14 +620,27 @@ export default function DemoScanPage() {
                   onScan={handleProductScan}
                 />
               )}
-              <div className="p-2.5 rounded-xl bg-teal-50 border border-teal-200 text-xs text-teal-900 flex flex-wrap items-center gap-2">
-                <span className="font-bold">{activeExitItem.product.name}</span>
-                <span>Lote: {activeExitItem.batch.batchNumber}</span>
-                <span className="px-2 py-0.5 rounded-full bg-white border border-teal-300 font-bold">
-                  {activeExitItem.batch.expirationDate
-                    ? `Vence: ${new Date(activeExitItem.batch.expirationDate).toLocaleDateString("es-PE")}`
-                    : "Sin vencimiento"}
-                </span>
+              <div className="p-2.5 rounded-xl bg-teal-50 border border-teal-200 text-xs text-teal-900 flex flex-wrap items-center justify-between gap-2">
+                <div className="flex flex-wrap items-center gap-2">
+                  <span className="font-bold">{activeExitItem.product.name}</span>
+                  <span>Lote: {activeExitItem.batch.batchNumber}</span>
+                  <span className="px-2 py-0.5 rounded-full bg-white border border-teal-300 font-bold">
+                    {activeExitItem.batch.expirationDate
+                      ? `Vence: ${formatCalendarDatePe(activeExitItem.batch.expirationDate)}`
+                      : "Sin vencimiento"}
+                  </span>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setSaleInitProductCode(activeExitItem.product.barcode);
+                    setMode("SALE");
+                  }}
+                  className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-emerald-600 text-white font-bold text-xs cursor-pointer"
+                >
+                  <ShoppingCart className="w-3.5 h-3.5" />
+                  Vender en POS
+                </button>
               </div>
               <div className="flex flex-wrap gap-2">
                 {[1, 2, 5, 10].map((n) => (

@@ -495,7 +495,7 @@ export default function DemoProductsPage() {
                           <span className="px-2 py-0.5 rounded-full bg-white/15 font-semibold">
                             Lote {b.batchNumber} ·{" "}
                             {b.expirationDate
-                              ? `Vence: ${new Date(b.expirationDate).toLocaleDateString("es-PE")}`
+                              ? `Vence: ${formatCalendarDatePe(b.expirationDate)}`
                               : "Sin vencimiento"}
                           </span>
                           {locs.map((st) => {
